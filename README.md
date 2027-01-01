@@ -99,9 +99,11 @@ stateDiagram-v2
     %% Shutdown sequences
     ManualShutdown --> PoweredDownManual : timeout
     ManualShutdown --> PoweredDownManual : ComputeModuleOff
+    ManualShutdown --> PoweredDownManual : I2C lines low
 
     BlackoutShutdown --> PoweredDownBlackout : timeout
     BlackoutShutdown --> PoweredDownBlackout : ComputeModuleOff
+    BlackoutShutdown --> PoweredDownBlackout : I2C lines low
 
     %% Standby handling
     EnteringStandby --> Standby : ComputeModuleOff
@@ -303,7 +305,7 @@ firmware/src/
 **State Machine**: Manages power states and transitions based on:
 - VIN power availability (>9V threshold)
 - Supercap voltage (8.0V power-on, 5.5V power-off)
-- CM5 status (3.3V rail monitoring)
+- CM5 status (3.3V rail monitoring; during a shutdown also both host I2C lines low for 2 s)
 - Watchdog timeouts and user commands
 
 **I2C Interface**: Secondary device at 0x6d providing:
