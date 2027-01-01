@@ -3,7 +3,7 @@
 ## Introduction
 
 [HALPI2](https://shop.hatlabs.fi/products/halpi2-computer) is a Boat Computer based on the Raspberry Pi Compute Module 5 (CM5),
-designed and manufactured by Hat Labs. Among other things, it features a
+also usable with the Compute Module 4, designed and manufactured by Hat Labs. Among other things, it features a
 RP2040 microcontroller ("Controller") that handles the power management, communication with the
 Raspberry Pi, and the control of the peripherals. The firmware for the RP2040 is
 written in Rust.
@@ -23,10 +23,10 @@ The controller GPIO pins are documented below.
 | 2      | PWR_BTN_IN  | Input from the physical power button. Active low.              |
 | 3      | USER_BTN    | Input from the user-defined button. Active low.                |
 | 4      | PCIESLEEP   | Pull high to put the PCIe device to sleep.                     |
-| 5      | GPIO05      | Connected to the GPIO header. Not used.                        |
-| 6      | GPIO06      | Connected to the GPIO header. Not used.                        |
-| 7      | GPIO07      | Connected to the GPIO header. Not used.                        |
-| 8      | GPIO08      | Connected to the GPIO header. Not used.                        |
+| 5      | EN3V3OUT    | Enable output for the 3.3V output. Active low.                 |
+| 6      | N/C         | Not connected.                                                 |
+| 7      | N/C         | Not connected.                                                 |
+| 8      | N/C         | Not connected.                                                 |
 | 9      | PWR_BTN_OUT | Output to the CM5 power button pin. Active low.                |
 | 10     | LED_PWR     | Power LED state from CM5. Active low.                          |
 | 11     | LED_ACTIVE  | Active LED state from CM5. Active low.                         |
@@ -110,22 +110,20 @@ stateDiagram-v2
     EnteringStandby --> Standby : timeout
     Standby --> OperationalSolo : ComputeModuleOn
 
-    %% Powered_on superstate events (apply to all powered states)
-    %% ComputeModuleOff from any powered state
+    %% Events of the powered_on superstate: operational, blackout and
+    %% host unresponsive states
     OperationalSolo --> PoweredDownManual : ComputeModuleOff
     OperationalCoOp --> PoweredDownManual : ComputeModuleOff
     BlackoutSolo --> PoweredDownManual : ComputeModuleOff
     BlackoutCoOp --> PoweredDownManual : ComputeModuleOff
     HostUnresponsive --> PoweredDownManual : ComputeModuleOff
-    EnteringStandby --> PoweredDownManual : ComputeModuleOff
 
-    %% Off command from any powered state
+    %% Off command
     OperationalSolo --> PoweredDownManual : Off
     OperationalCoOp --> PoweredDownManual : Off
     BlackoutSolo --> PoweredDownManual : Off
     BlackoutCoOp --> PoweredDownManual : Off
     HostUnresponsive --> PoweredDownManual : Off
-    EnteringStandby --> PoweredDownManual : Off
 
     %% System reset conditions
     PoweredDownBlackout --> [*] : timeout (sys_reset)
@@ -144,12 +142,16 @@ LEDs indicate the supercap voltage level and the power state of the system.
 The LEDs act as a bar graph, with the first LED indicating a voltage level between
 5.0V and 6.0V, and the last LED indicating a voltage level between 9.0V and 10.0V.
 
-Before charging begins, only LED 5 is red. While the super-capacitor is charging,
+The LEDs are off until charging begins. While the super-capacitor is charging,
 the bar fills progressively in red. If the CM5 fails to start, a rainbow and
 color cycle pattern is displayed. In solo mode (no daemon), the bar is yellow.
 In co-op mode (daemon active), the bar is green. During a blackout (input power
 lost), the bar is orange (solo) or dark green (co-op). When the system is
 shutting down, the bar is purple.
+
+All five LEDs are red when the host has stopped feeding the watchdog, blue while
+entering standby and dark red in standby. They are off when the system is powered
+down.
 
 A super-capacitor overvoltage condition is indicated by all LEDs flashing red.
 
@@ -171,10 +173,10 @@ responds to I2C requests using bus address 0x6d. The list of commands is given b
 | Read  | 0x12    | u16      |               | Query watchdog timeout (ms, big-endian)                |
 | Write | 0x12    | u16      |               | Set watchdog timeout to NNNN ms (u16, big-endian)      |
 | Write | 0x12    | u16      | 0x0000        | Disable watchdog                                        |
-| Read  | 0x13    | u16      |               | Query power-on supercap threshold voltage (centivolts) |
-| Write | 0x13    | u16      |               | Set power-on supercap threshold to 0.01*NNNN V         |
-| Read  | 0x14    | u16      |               | Query power-off supercap threshold voltage (centivolts)|
-| Write | 0x14    | u16      |               | Set power-off supercap threshold to 0.01*NNNN V        |
+| Read  | 0x13    | u16      |               | Query power-on supercap threshold (0-11 V)             |
+| Write | 0x13    | u16      |               | Set power-on supercap threshold (0-11 V)               |
+| Read  | 0x14    | u16      |               | Query power-off supercap threshold (0-11 V)            |
+| Write | 0x14    | u16      |               | Set power-off supercap threshold (0-11 V)              |
 | Read  | 0x15    | u8       |               | Query state machine state                               |
 | Read  | 0x16    | u8       | 0x00          | Query watchdog elapsed (always returns 0x00)           |
 | Read  | 0x17    | u8       |               | Query LED brightness setting                            |
@@ -183,11 +185,14 @@ responds to I2C requests using bus address 0x6d. The list of commands is given b
 | Write | 0x18    | u8       |               | Set auto restart to NN (0=disabled, 1=enabled)         |
 | Read  | 0x19    | u32      |               | Query solo depleting timeout (ms, big-endian)          |
 | Write | 0x19    | u32      |               | Set solo depleting timeout to NNNNNNNN ms (big-endian) |
-| Read  | 0x20    | u16      |               | Query DC IN voltage (scaled u16)                       |
-| Read  | 0x21    | u16      |               | Query supercap voltage (scaled u16)                    |
-| Read  | 0x22    | u16      |               | Query DC IN current (scaled u16)                       |
-| Read  | 0x23    | u16      |               | Query MCU temperature (scaled u16)                     |
-| Read  | 0x24    | u16      |               | Query PCB temperature (scaled u16)                     |
+| Read  | 0x1a    | u8       |               | Query USB port state (bits 0-3 = USB0-USB3, 1=enabled) |
+| Write | 0x1a    | u8       |               | Set USB port state (bits 0-3 = USB0-USB3, 1=enabled)   |
+| Read  | 0x20    | u16      |               | Query DC IN voltage (0-40 V)                           |
+| Read  | 0x21    | u16      |               | Query supercap voltage (0-11 V)                        |
+| Read  | 0x22    | u16      |               | Query DC IN current (0-3.3 A)                          |
+| Read  | 0x23    | u16      |               | Query MCU temperature (233.15-373.15 K)                |
+| Read  | 0x24    | u16      |               | Query PCB temperature (233.15-373.15 K)                |
+| Read  | 0x25    | [u8; 8]  |               | Query device unique ID                                 |
 | Write | 0x30    | any      |               | Initiate shutdown                                       |
 | Write | 0x31    | any      |               | Initiate sleep shutdown                                 |
 | Write | 0x40    | u32      |               | Start DFU, firmware size is NNNNNNNN bytes (big-endian)|
@@ -196,12 +201,26 @@ responds to I2C requests using bus address 0x6d. The list of commands is given b
 | Write | 0x43    | [var]    |               | Upload DFU block (CRC32, blocknum, len, data)          |
 | Write | 0x44    | any      |               | Commit the uploaded DFU data                           |
 | Write | 0x45    | any      |               | Abort the DFU process                                   |
-| Read  | 0x50    | f32      |               | Query VIN correction scale (big-endian)                |
-| Write | 0x50    | f32      |               | Set VIN correction scale (big-endian)                  |
-| Read  | 0x51    | f32      |               | Query VSCAP correction scale (big-endian)              |
-| Write | 0x51    | f32      |               | Set VSCAP correction scale (big-endian)                |
-| Read  | 0x52    | f32      |               | Query IIN correction scale (big-endian)                |
-| Write | 0x52    | f32      |               | Set IIN correction scale (big-endian)                  |
+| Read  | 0x50    | f32      |               | Query VIN correction scale (little-endian)             |
+| Write | 0x50    | f32      |               | Set VIN correction scale (little-endian)               |
+| Read  | 0x51    | f32      |               | Query VSCAP correction scale (little-endian)           |
+| Write | 0x51    | f32      |               | Set VSCAP correction scale (little-endian)             |
+| Read  | 0x52    | f32      |               | Query IIN correction scale (little-endian)             |
+| Write | 0x52    | f32      |               | Set IIN correction scale (little-endian)               |
+| Write | 0x60    | [var]    |               | Override LED colors, 6 bytes per LED: R, G, B, alpha, transition time (ms, big-endian) |
+
+Values with a range in the description are big-endian u16 values, scaled so that
+0x0000 is the lower and 0xffff the upper end of the range.
+
+The power-off supercap threshold (0x14) is stored, but the state machine does not use
+it ([issue 41](https://github.com/hatlabs/HALPI2-firmware/issues/41)).
+
+Writes of the correction scales (0x50 to 0x52) are accepted only with one extra byte
+after the value
+([issue 47](https://github.com/hatlabs/HALPI2-firmware/issues/47)).
+
+LED overrides are processed only in the OperationalCoOp state. An alpha of 0 means
+no override for that LED. Overrides are cleared after 5 seconds without updates.
 
 ## Development
 
@@ -218,17 +237,23 @@ Alternatively, use bootsel mode (no probe required): hold the BOOTSEL button whi
 
 ### Setup
 
+The `./run` script needs bash 4 or newer (on macOS: `brew install bash`).
+
 Install required tools:
 ```bash
 # Rust target for RP2040
 rustup target add thumbv6m-none-eabi
 
 # Flashing and debugging
-cargo install probe-rs --features cli
+cargo install probe-rs-tools --locked
 
-# UF2 conversion for bootsel mode (requires picotool)
+# Release artifacts (bin and uf2)
+cargo install cargo-binutils
+rustup component add llvm-tools
+
+# UF2 conversion for bootsel mode requires picotool
 # On macOS: brew install picotool
-# On Ubuntu/Debian: build from source (see GitHub workflow for instructions)
+# On Linux: see .github/actions/build-deb/action.yml for a pre-built binary
 ```
 
 ### Build Commands
@@ -238,10 +263,10 @@ Use the `./run` script for development tasks:
 ```bash
 ./run build              # Debug build
 ./run build --release    # Release build
-./run build-uf2          # Build and convert to UF2
-./run build-bootloader   # Build bootloader only
-./run build-all          # Build everything + Debian package
+./run build:bootloader   # Build bootloader only
+./run release:build      # Build all release artifacts (elf, bin, uf2)
 ./run clean              # Clean build artifacts
+./run help               # List all commands
 ```
 
 ### Flashing and Debugging
@@ -251,19 +276,20 @@ Use the `./run` script for development tasks:
 # Flash via probe-rs
 ./run flash
 
-# Flash and immediately attach monitor
-./run flash-and-monitor
+# Flash and attach monitor. Run ./run build first: the monitor decodes the log
+# with the debug ELF copy that only the build command updates.
+./run flash:monitor
 
 # Monitor running firmware (view defmt logs)
 ./run monitor
 
 # Flash bootloader only
-./run flash-bootloader
+./run flash bootloader
 ```
 
 **Bootsel Mode (no probe):**
 1. Hold BOOTSEL button while connecting USB
-2. Copy `.uf2` file to mounted drive
+2. Copy a `.uf2` file from `artifacts/` to the mounted drive
 3. Device resets automatically
 
 ### Development Workflow
@@ -278,7 +304,7 @@ Example log output:
 ```
 INFO  State machine task initialized
 INFO  Transitioning from PowerOff to OffCharging
-DEBUG I2C command 0x20 (read VIN voltage)
+INFO  Setting watchdog timeout to 10000 ms
 WARN  Supercapacitor overvoltage alarm activated!
 ```
 
@@ -289,14 +315,18 @@ firmware/src/
 ├── main.rs              # Entry point and task spawning
 ├── config.rs            # Hardware constants and defaults
 ├── config_resources.rs  # Resource allocation (assign-resources)
+├── flash_layout.rs      # Flash memory partitions
+├── led_patterns.rs      # LED patterns for each state
 └── tasks/
     ├── state_machine.rs  # Power management state machine
     ├── i2c_secondary.rs  # I2C command interface
+    ├── i2c_peripheral.rs # PCB temperature sensor
     ├── gpio_input.rs     # Analog/digital input monitoring
     ├── led_blinker.rs    # RGB LED control
     ├── power_button.rs   # Power button handling
     ├── config_manager.rs # Persistent configuration storage
     ├── flash_writer.rs   # Firmware update handling
+    ├── mark_firmware_booted.rs # Confirms an update after 30 s of running
     └── watchdog_feeder.rs # System watchdog management
 ```
 
@@ -304,7 +334,7 @@ firmware/src/
 
 **State Machine**: Manages power states and transitions based on:
 - VIN power availability (>9V threshold)
-- Supercap voltage (8.0V power-on, 5.5V power-off)
+- Supercap voltage (8.0V power-on threshold)
 - CM5 status (3.3V rail monitoring; during a shutdown also both host I2C lines low for 2 s)
 - Watchdog timeouts and user commands
 
@@ -317,16 +347,19 @@ firmware/src/
 - `INPUTS` mutex for sensor readings
 - `STATE_MACHINE_EVENT_CHANNEL` for state transitions
 - `LED_BLINKER_EVENT_CHANNEL` for LED patterns
-- `FLASH_WRITE_REQUEST_CHANNEL` for configuration updates
+- `CONFIG_MANAGER_EVENT_CHANNEL` for configuration updates
+- `FLASH_WRITE_REQUEST_CHANNEL` for firmware updates
 
 ### Configuration
 
 Persistent settings stored in flash:
 - Voltage thresholds and correction scales
-- Watchdog and shutdown timeouts
+- Solo blackout timeout (0x19)
 - LED brightness and auto-restart behavior
 
-Access via I2C commands or modify defaults in `config.rs`.
+Access via I2C commands or modify defaults in `config.rs`. The host watchdog timeout
+(0x12) is not stored: the watchdog is disabled after every controller reset until the
+host sets it.
 
 ### Hardware Testing
 
@@ -339,11 +372,11 @@ Connect hardware and verify:
 
 2. **I2C Communication**:
    ```bash
-   # Read firmware version
-   i2cget -y 1 0x6d 0x04 i
+   # Read firmware version (major, minor, patch, alpha; 0xff = not an alpha)
+   i2ctransfer -y 1 w1@0x6d 0x04 r4
 
-   # Read VIN voltage
-   i2cget -y 1 0x6d 0x20 w
+   # Read VIN voltage (big-endian, 0xffff = 40 V)
+   i2ctransfer -y 1 w1@0x6d 0x20 r2
    ```
 
 3. **Supercap Testing**:
