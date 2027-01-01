@@ -29,6 +29,11 @@ pub const IIN_CORRECTION_SCALE_CONFIG_KEY: u16 = 0x1009;
 pub const DEFAULT_SHUTDOWN_WAIT_DURATION_MS: u32 = 60_000; // ms
 pub const SHUTDOWN_WAIT_DURATION_CONFIG_KEY: u16 = 0x1005;
 
+// How long both host I2C lines have to stay low during a shutdown before the
+// compute module is considered off. Must exceed any I2C transaction, including
+// clock stretching.
+pub const HOST_I2C_OFF_DURATION_MS: u64 = 2_000; // ms
+
 // Time to wait for the device to start shutting down once the power is cut.
 pub const DEFAULT_SOLO_BLACKOUT_TIMEOUT_MS: u32 = 5_000; // ms
 pub const SOLO_BLACKOUT_TIMEOUT_CONFIG_KEY: u16 = 0x1007;
