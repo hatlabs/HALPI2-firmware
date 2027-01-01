@@ -79,7 +79,7 @@ git push origin main
 ### 4. Monitor Automated Build
 
 1. **Go to GitHub Actions** tab in the repository
-2. **Find the "Build and Draft Release" workflow** that was triggered by your push
+2. **Find the "Main Branch CI/CD" workflow** that was triggered by your push
 3. **Wait for completion** (usually takes 5-10 minutes)
 4. **Check for any build failures** and fix if necessary
 
@@ -226,12 +226,12 @@ If a critical issue is discovered after release:
 
 ### Three Workflows
 
-1. **`build.yml` (PR Validation)**
+1. **`pr.yml` (Pull Request Checks)**
    - Triggers on pull requests to main
    - Runs quick validation (check, clippy, build)
    - Does not create releases
 
-2. **`draft-release.yml` (Build and Draft Release)**
+2. **`main.yml` (Main Branch CI/CD)**
    - Triggers on push to main
    - Checks if version already has a published release (skips if yes)
    - Deletes and recreates draft if it exists
