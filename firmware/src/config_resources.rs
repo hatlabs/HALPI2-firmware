@@ -9,9 +9,9 @@
 //| 3      | USER_BTN    | Input from the user-defined button. Active low.                |
 //| 4      | PCIESLEEP   | Pull high to put the PCIe device to sleep.                     |
 //| 5      | EN3V3OUT    | Enable 3.3V output. Active low.                                |
-//| 6      | GPIO06      | Connected to the GPIO header. Not used.                        |
-//| 7      | GPIO07      | Connected to the GPIO header. Not used.                        |
-//| 8      | GPIO08      | Connected to the GPIO header. Not used.                        |
+//| 6      | N/C         | Not connected.                                                 |
+//| 7      | N/C         | Not connected.                                                 |
+//| 8      | N/C         | Not connected.                                                 |
 //| 9      | PWR_BTN_OUT | Output to the CM5 power button pin. Active low.                |
 //| 10     | LED_PWR     | Power LED state from CM5. Active low.                          |
 //| 11     | LED_ACTIVE  | Active LED state from CM5. Active low.                         |

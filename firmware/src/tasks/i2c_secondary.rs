@@ -66,11 +66,11 @@ use embassy_rp::{bind_interrupts, i2c, i2c_slave};
 // - Write 0x30: [ANY]: Initiate shutdown
 // - Write 0x31: [ANY]: Initiate sleep shutdown
 // - Read  0x50: Query VIN correction scale (4 bytes, f32)
-// - Write 0x50 [NN NN NN NN]: Set VIN correction scale to NNNNNNNN (f32, big-endian)
+// - Write 0x50 [NN NN NN NN]: Set VIN correction scale to NNNNNNNN (f32, little-endian)
 // - Read  0x51: Query VSCAP correction scale (4 bytes, f32)
-// - Write 0x51 [NN NN NN NN]: Set VSCAP correction scale to NNNNNNNN (f32, big-endian)
+// - Write 0x51 [NN NN NN NN]: Set VSCAP correction scale to NNNNNNNN (f32, little-endian)
 // - Read  0x52: Query IIN correction scale (4 bytes, f32)
-// - Write 0x52 [NN NN NN NN]: Set IIN correction scale to NNNNNNNN (f32, big-endian)
+// - Write 0x52 [NN NN NN NN]: Set IIN correction scale to NNNNNNNN (f32, little-endian)
 
 //
 // Device Firmware Update (DFU) protocol:
