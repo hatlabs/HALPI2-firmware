@@ -30,6 +30,22 @@ async fn is_vin_power_available() -> bool {
     vin_power
 }
 
+/// Helper function to check if the host I2C lines show that the compute module is off
+///
+/// On some modules, parts on the carrier keep the 3.3V output up after power-off,
+/// so CM_ON stays high. The lines also stay low for several seconds during a
+/// reboot: use this only after the host has started to shut down.
+///
+/// Lines that were already low at `shutdown_start` do not count: something other
+/// than the shutdown pulled them low, and the host may still be running.
+async fn is_host_i2c_off(shutdown_start: Instant) -> bool {
+    let inputs = INPUTS.lock().await;
+    inputs.host_i2c_low_since.is_some_and(|since| {
+        since > shutdown_start
+            && since.elapsed() > Duration::from_millis(HOST_I2C_OFF_DURATION_MS)
+    })
+}
+
 /// Helper function to check vscap voltage and return (voltage, is_above_threshold)
 async fn get_vscap_status() -> (f32, bool) {
     let inputs = INPUTS.lock().await;
@@ -656,6 +672,7 @@ impl HalpiStateMachine {
     ///
     /// Transitions:
     /// - ComputeModuleOff -> PoweredDownBlackout (CM5 completed graceful shutdown)
+    /// - Tick (host I2C lines low) -> PoweredDownBlackout (CM5 off, 3.3V output still up)
     /// - Timeout -> PoweredDownBlackout (forced shutdown after timeout expires)
     #[allow(unused_variables)]
     #[state(entry_action = "enter_blackout_shutdown")]
@@ -672,6 +689,9 @@ impl HalpiStateMachine {
                     > Duration::from_millis(shutdown_wait_duration_ms as u64)
                 {
                     Transition(State::powered_down_blackout(Instant::now())) // Blackout shutdown (timeout)
+                } else if is_host_i2c_off(*entry_time).await {
+                    info!("Host I2C lines are low, compute module is off");
+                    Transition(State::powered_down_blackout(Instant::now()))
                 } else {
                     Super
                 }
@@ -700,6 +720,7 @@ impl HalpiStateMachine {
     ///
     /// Transitions:
     /// - ComputeModuleOff -> PoweredDownManual (CM5 completed graceful shutdown)
+    /// - Tick (host I2C lines low) -> PoweredDownManual (CM5 off, 3.3V output still up)
     /// - Timeout -> PoweredDownManual (forced shutdown after timeout expires)
     #[allow(unused_variables)]
     #[state(entry_action = "enter_manual_shutdown")]
@@ -716,6 +737,9 @@ impl HalpiStateMachine {
                     > Duration::from_millis(shutdown_wait_duration_ms as u64)
                 {
                     Transition(State::powered_down_manual(Instant::now())) // Manual shutdown (timeout)
+                } else if is_host_i2c_off(*entry_time).await {
+                    info!("Host I2C lines are low, compute module is off");
+                    Transition(State::powered_down_manual(Instant::now()))
                 } else {
                     Super
                 }

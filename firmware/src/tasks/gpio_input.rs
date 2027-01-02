@@ -4,12 +4,13 @@ use embassy_rp::{
     adc::{Adc, Channel, Config, InterruptHandler},
     bind_interrupts,
     gpio::{Input, Pull},
+    pac,
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
-use embassy_time::{Duration, Ticker};
+use embassy_time::{Duration, Instant, Ticker};
 
 use crate::{
-    config::{VIN_MAX_VALUE, VSCAP_MAX_VALUE}, config_resources::{AnalogInputResources, DigitalInputResources, PowerButtonInputResources, TestModeResources, UserButtonInputResources}, tasks::power_button::POWER_BUTTON_EVENT_CHANNEL
+    config::{VIN_MAX_VALUE, VSCAP_MAX_VALUE}, config_resources::{AnalogInputResources, DigitalInputResources, HOST_I2C_SCL_PIN, HOST_I2C_SDA_PIN, PowerButtonInputResources, TestModeResources, UserButtonInputResources}, tasks::power_button::POWER_BUTTON_EVENT_CHANNEL
 };
 
 use super::power_button::{PowerButtonEvents};
@@ -30,6 +31,8 @@ pub struct Inputs {
     pub pwr_btn: bool,
     pub user_btn: bool,
     pub test_mode: bool,
+    /// Start of the current period with both host I2C lines low
+    pub host_i2c_low_since: Option<Instant>,
 }
 
 impl Inputs {
@@ -47,6 +50,7 @@ impl Inputs {
             pwr_btn: true,
             user_btn: true,
             test_mode: false,
+            host_i2c_low_since: None,
         }
     }
 }
@@ -155,6 +159,11 @@ pub async fn test_mode_input_task(r: TestModeResources) {
     }
 }
 
+fn host_i2c_lines_low() -> bool {
+    let lines = (1 << HOST_I2C_SDA_PIN) | (1 << HOST_I2C_SCL_PIN);
+    pac::SIO.gpio_in(0).read() & lines == 0
+}
+
 #[task]
 pub async fn digital_input_task(r: DigitalInputResources) {
     info!("Starting digital input task");
@@ -178,6 +187,11 @@ pub async fn digital_input_task(r: DigitalInputResources) {
         inputs.led_active = led_active.is_high();
         inputs.pg_5v = pg_5v.is_high();
         inputs.cm_on = cm_on.is_high();
+        inputs.host_i2c_low_since = if host_i2c_lines_low() {
+            inputs.host_i2c_low_since.or(Some(Instant::now()))
+        } else {
+            None
+        };
         trace!(
             "LED_PWR: {}, LED_ACTIVE: {}, PG_5V: {}, CM_ON: {}",
             inputs.led_pwr, inputs.led_active, inputs.pg_5v, inputs.cm_on

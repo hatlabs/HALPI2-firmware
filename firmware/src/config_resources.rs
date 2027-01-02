@@ -9,9 +9,9 @@
 //| 3      | USER_BTN    | Input from the user-defined button. Active low.                |
 //| 4      | PCIESLEEP   | Pull high to put the PCIe device to sleep.                     |
 //| 5      | EN3V3OUT    | Enable 3.3V output. Active low.                                |
-//| 6      | GPIO06      | Connected to the GPIO header. Not used.                        |
-//| 7      | GPIO07      | Connected to the GPIO header. Not used.                        |
-//| 8      | GPIO08      | Connected to the GPIO header. Not used.                        |
+//| 6      | N/C         | Not connected.                                                 |
+//| 7      | N/C         | Not connected.                                                 |
+//| 8      | N/C         | Not connected.                                                 |
 //| 9      | PWR_BTN_OUT | Output to the CM5 power button pin. Active low.                |
 //| 10     | LED_PWR     | Power LED state from CM5. Active low.                          |
 //| 11     | LED_ACTIVE  | Active LED state from CM5. Active low.                         |
@@ -38,6 +38,11 @@ use assign_resources::assign_resources;
 use embassy_rp::{Peri, peripherals};
 
 // Version 0.3.0 pin assignments
+
+/// Pin numbers of the host I2C lines. The I2C peripheral owns the pins, so their
+/// levels are read through the SIO input register.
+pub const HOST_I2C_SDA_PIN: u8 = 14;
+pub const HOST_I2C_SCL_PIN: u8 = 15;
 
 assign_resources! {
   /// GPIO pins for the controller
